@@ -82,7 +82,7 @@ func NewSizeCommand() *cli.Command {
 		Before: func(c *cli.Context) error {
 			err := validateDUCommand(c)
 			if err != nil {
-				printError(commandFromContext(c), c.Command.Name, err)
+				printError(c.Context, commandFromContext(c), c.Command.Name, err)
 			}
 			return err
 		},
@@ -95,7 +95,7 @@ func NewSizeCommand() *cli.Command {
 				url.WithAllVersions(c.Bool("all-versions")),
 				url.WithVersion(c.String("version-id")))
 			if err != nil {
-				printError(fullCommand, c.Command.Name, err)
+				printError(c.Context, fullCommand, c.Command.Name, err)
 				return err
 			}
 
@@ -135,7 +135,7 @@ type Size struct {
 func (sz Size) Run(ctx context.Context) error {
 	client, err := storage.NewClient(ctx, sz.src, sz.storageOpts)
 	if err != nil {
-		printError(sz.fullCommand, sz.op, err)
+		printError(ctx, sz.fullCommand, sz.op, err)
 		return err
 	}
 
@@ -146,7 +146,7 @@ func (sz Size) Run(ctx context.Context) error {
 
 	excludePatterns, err := createRegexFromWildcard(sz.exclude)
 	if err != nil {
-		printError(sz.fullCommand, sz.op, err)
+		printError(ctx, sz.fullCommand, sz.op, err)
 		return err
 	}
 
@@ -157,7 +157,7 @@ func (sz Size) Run(ctx context.Context) error {
 
 		if err := object.Err; err != nil {
 			merror = multierror.Append(merror, err)
-			printError(sz.fullCommand, sz.op, err)
+			printError(ctx, sz.fullCommand, sz.op, err)
 			continue
 		}
 
@@ -180,7 +180,7 @@ func (sz Size) Run(ctx context.Context) error {
 			Size:          total.size,
 			showHumanized: sz.humanize,
 		}
-		log.Info(msg)
+		log.Info(ctx, msg)
 		return nil
 	}
 
@@ -192,7 +192,7 @@ func (sz Size) Run(ctx context.Context) error {
 			Size:          v.size,
 			showHumanized: sz.humanize,
 		}
-		log.Info(msg)
+		log.Info(ctx, msg)
 	}
 	return merror
 }

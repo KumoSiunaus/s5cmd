@@ -100,3 +100,14 @@ func (d DebugMessage) String() string {
 func (d DebugMessage) JSON() string {
 	return strutil.JSON(d)
 }
+
+// JobDoneMessage is a message to indicate job completion.
+type JobDoneMessage struct{}
+
+func (j JobDoneMessage) String() string {
+	return ""
+}
+
+func (j JobDoneMessage) JSON() string {
+	return ""
+}

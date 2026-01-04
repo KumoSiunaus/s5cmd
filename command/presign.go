@@ -49,7 +49,7 @@ func NewPresignCommand() *cli.Command {
 		Before: func(c *cli.Context) error {
 			err := validatePresignCommand(c)
 			if err != nil {
-				printError(commandFromContext(c), c.Command.Name, err)
+				printError(c.Context, commandFromContext(c), c.Command.Name, err)
 			}
 			return err
 		},
@@ -61,7 +61,7 @@ func NewPresignCommand() *cli.Command {
 
 			src, err := url.New(c.Args().Get(0), url.WithVersion(c.String("version-id")))
 			if err != nil {
-				printError(fullCommand, op, err)
+				printError(c.Context, fullCommand, op, err)
 				return err
 			}
 
@@ -91,13 +91,13 @@ type Presign struct {
 func (c Presign) Run(ctx context.Context) error {
 	client, err := storage.NewRemoteClient(ctx, c.src, c.storageOpts)
 	if err != nil {
-		printError(c.fullCommand, c.op, err)
+		printError(ctx, c.fullCommand, c.op, err)
 		return err
 	}
 
 	url, err := client.Presign(ctx, c.src, c.expire)
 	if err != nil {
-		printError(c.fullCommand, c.op, err)
+		printError(ctx, c.fullCommand, c.op, err)
 		return err
 	}
 	fmt.Println(url)

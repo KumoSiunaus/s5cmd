@@ -8,12 +8,14 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/hashicorp/go-multierror"
 	"github.com/kballard/go-shellquote"
 	"github.com/urfave/cli/v2"
 
+	"github.com/peak/s5cmd/v2/log"
 	"github.com/peak/s5cmd/v2/parallel"
 )
 
@@ -43,7 +45,7 @@ func NewRunCommand() *cli.Command {
 		Before: func(c *cli.Context) error {
 			err := validateRunCommand(c)
 			if err != nil {
-				printError(commandFromContext(c), c.Command.Name, err)
+				printError(c.Context, commandFromContext(c), c.Command.Name, err)
 			}
 			return err
 		},
@@ -52,7 +54,7 @@ func NewRunCommand() *cli.Command {
 			if c.Args().Len() == 1 {
 				f, err := os.Open(c.Args().First())
 				if err != nil {
-					printError(commandFromContext(c), c.Command.Name, err)
+					printError(c.Context, commandFromContext(c), c.Command.Name, err)
 					return err
 				}
 				defer f.Close()
@@ -121,9 +123,23 @@ func (r Run) Run(ctx context.Context) error {
 			continue
 		}
 
+		var jobID int
+		var hasJobID bool
+		if len(fields) > 0 {
+			if id, err := strconv.Atoi(fields[0]); err == nil {
+				jobID = id
+				hasJobID = true
+				fields = fields[1:]
+			}
+		}
+
+		if len(fields) == 0 {
+			continue
+		}
+
 		if fields[0] == "run" {
 			err := fmt.Errorf("%q command (line: %v) is not permitted in run-mode", "run", lineno)
-			printError(commandFromContext(r.c), r.c.Command.Name, err)
+			printError(r.c.Context, commandFromContext(r.c), r.c.Command.Name, err)
 			continue
 		}
 
@@ -133,18 +149,25 @@ func (r Run) Run(ctx context.Context) error {
 			cmd := AppCommand(subcmd)
 			if cmd == nil {
 				err := fmt.Errorf("%q command (line: %v) not found", subcmd, lineno)
-				printError(commandFromContext(r.c), r.c.Command.Name, err)
+				printError(r.c.Context, commandFromContext(r.c), r.c.Command.Name, err)
 				return nil
 			}
 
 			flagset := flag.NewFlagSet(subcmd, flag.ExitOnError)
 			if err := flagset.Parse(fields); err != nil {
-				printError(commandFromContext(r.c), r.c.Command.Name, err)
+				printError(r.c.Context, commandFromContext(r.c), r.c.Command.Name, err)
 				return nil
 			}
 
 			ctx := cli.NewContext(app, flagset, r.c)
-			return cmd.Run(ctx)
+			if hasJobID {
+				ctx.Context = context.WithValue(ctx.Context, log.JobIdKey, jobID)
+			}
+			err := cmd.Run(ctx)
+			if hasJobID {
+				log.Info(ctx.Context, log.JobDoneMessage{})
+			}
+			return err
 		}
 
 		pm.Run(fn, waiter)
@@ -154,7 +177,7 @@ func (r Run) Run(ctx context.Context) error {
 	<-errDoneCh
 
 	if reader.Err() != nil {
-		printError(commandFromContext(r.c), r.c.Command.Name, reader.Err())
+		printError(r.c.Context, commandFromContext(r.c), r.c.Command.Name, reader.Err())
 	}
 
 	return multierror.Append(merrorWaiter, reader.Err()).ErrorOrNil()

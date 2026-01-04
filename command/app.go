@@ -36,7 +36,7 @@ var app = &cli.App{
 			Usage: "number of workers execute operation on each object",
 		},
 		&cli.IntFlag{
-			Name:    "retry-count",
+			Name:  "retry-count",
 			Aliases: []string{"r"},
 			Value:   defaultRetryCount,
 			Usage:   "number of times that a request will be retried for failures",
@@ -104,17 +104,17 @@ var app = &cli.App{
 
 		if retryCount < 0 {
 			err := fmt.Errorf("retry count cannot be a negative value")
-			printError(commandFromContext(c), c.Command.Name, err)
+			printError(c.Context, commandFromContext(c), c.Command.Name, err)
 			return err
 		}
 		if c.Bool("no-sign-request") && c.String("profile") != "" {
 			err := fmt.Errorf(`"no-sign-request" and "profile" flags cannot be used together`)
-			printError(commandFromContext(c), c.Command.Name, err)
+			printError(c.Context, commandFromContext(c), c.Command.Name, err)
 			return err
 		}
 		if c.Bool("no-sign-request") && c.String("credentials-file") != "" {
 			err := fmt.Errorf(`"no-sign-request" and "credentials-file" flags cannot be used together`)
-			printError(commandFromContext(c), c.Command.Name, err)
+			printError(c.Context, commandFromContext(c), c.Command.Name, err)
 			return err
 		}
 
@@ -125,7 +125,7 @@ var app = &cli.App{
 		if endpointURL != "" {
 			if !strings.HasPrefix(endpointURL, "http") {
 				err := fmt.Errorf(`bad value for --endpoint-url %v: scheme is missing. Must be of the form http://<hostname>/ or https://<hostname>/`, endpointURL)
-				printError(commandFromContext(c), c.Command.Name, err)
+				printError(c.Context, commandFromContext(c), c.Command.Name, err)
 				return err
 			}
 		}
@@ -137,7 +137,7 @@ var app = &cli.App{
 			Command: command,
 			Err:     "command not found",
 		}
-		log.Error(msg)
+		log.Error(c.Context, msg)
 
 		// After callback is not called if app exists with cli.Exit.
 		parallel.Close()
@@ -167,7 +167,7 @@ var app = &cli.App{
 	},
 	After: func(c *cli.Context) error {
 		if c.Bool("stat") && len(stat.Statistics()) > 0 {
-			log.Stat(stat.Statistics())
+			log.Stat(c.Context, stat.Statistics())
 		}
 
 		parallel.Close()

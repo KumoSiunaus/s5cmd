@@ -905,7 +905,7 @@ func (s *S3) retryOnNoSuchUpload(ctx aws.Context, to *url.URL, input *s3manager.
 		}
 
 		msg := log.DebugMessage{Err: fmt.Sprintf("Retrying to upload %v upon error: %q", to, err.Error())}
-		log.Debug(msg)
+		log.Debug(ctx, msg)
 
 		_, err = s.uploader.UploadWithContext(ctx, input, uploaderOpts...)
 	}
@@ -1217,7 +1217,7 @@ func (l sdkLogger) Log(args ...interface{}) {
 	msg := log.TraceMessage{
 		Message: fmt.Sprint(args...),
 	}
-	log.Trace(msg)
+	log.Trace(nil, msg)
 }
 
 // SessionCache holds session.Session according to s3Opts and it synchronizes
@@ -1363,7 +1363,7 @@ func setSessionRegion(ctx context.Context, sess *session.Session, bucket string)
 		// receives an error. Delegate error handling to command execution.
 		err = fmt.Errorf("session: fetching region failed: %v", err)
 		msg := log.ErrorMessage{Err: err.Error()}
-		log.Error(msg)
+		log.Error(ctx, msg)
 	} else {
 		sess.Config.Region = aws.String(region)
 	}
@@ -1401,7 +1401,7 @@ func (c *customRetryer) ShouldRetry(req *request.Request) bool {
 	if shouldRetry && req.Error != nil {
 		err := fmt.Errorf("retryable error: %v", req.Error)
 		msg := log.DebugMessage{Err: err.Error()}
-		log.Debug(msg)
+		log.Debug(req.Context(), msg)
 	}
 
 	return shouldRetry

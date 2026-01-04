@@ -1,9 +1,14 @@
 package log
 
 import (
+	"context"
 	"fmt"
 	"os"
 )
+
+type contextKey string
+
+const JobIdKey = contextKey("jobid")
 
 // output is an internal container for messages to be logged.
 type output struct {
@@ -23,29 +28,29 @@ func Init(level string, json bool) {
 }
 
 // Trace prints message in trace mode.
-func Trace(msg Message) {
-	global.printf(LevelTrace, msg, os.Stdout)
+func Trace(ctx context.Context, msg Message) {
+	global.printf(ctx, LevelTrace, msg, os.Stdout)
 }
 
 // Debug prints message in debug mode.
-func Debug(msg Message) {
-	global.printf(LevelDebug, msg, os.Stdout)
+func Debug(ctx context.Context, msg Message) {
+	global.printf(ctx, LevelDebug, msg, os.Stdout)
 }
 
 // Info prints message in info mode.
-func Info(msg Message) {
-	global.printf(LevelInfo, msg, os.Stdout)
+func Info(ctx context.Context, msg Message) {
+	global.printf(ctx, LevelInfo, msg, os.Stdout)
 }
 
 // Stat prints stat message regardless of the log level with info print formatting.
 // It uses printfHelper instead of printf to ignore the log level condition.
-func Stat(msg Message) {
-	global.printfHelper(LevelInfo, msg, os.Stdout)
+func Stat(ctx context.Context, msg Message) {
+	global.printfHelper(ctx, LevelInfo, msg, os.Stdout)
 }
 
 // Error prints message in error mode.
-func Error(msg Message) {
-	global.printf(LevelError, msg, os.Stderr)
+func Error(ctx context.Context, msg Message) {
+	global.printf(ctx, LevelError, msg, os.Stderr)
 }
 
 // Close closes logger and its channel.
@@ -76,24 +81,30 @@ func New(level string, json bool) *Logger {
 }
 
 // printf prints message according to the given level, message and std mode.
-func (l *Logger) printf(level LogLevel, message Message, std *os.File) {
+func (l *Logger) printf(ctx context.Context, level LogLevel, message Message, std *os.File) {
 	if level < l.level {
 		return
 	}
-	l.printfHelper(level, message, std)
+	l.printfHelper(ctx, level, message, std)
 }
 
-func (l *Logger) printfHelper(level LogLevel, message Message, std *os.File) {
+func (l *Logger) printfHelper(ctx context.Context, level LogLevel, message Message, std *os.File) {
+	var finalMsg string
 	if l.json {
-		outputCh <- output{
-			message: message.JSON(),
-			std:     std,
-		}
+		finalMsg = message.JSON()
 	} else {
-		outputCh <- output{
-			message: fmt.Sprintf("%v%v", level, message.String()),
-			std:     std,
+		finalMsg = fmt.Sprintf("%v%v", level, message.String())
+	}
+
+	if ctx != nil {
+		if jobID, ok := ctx.Value(JobIdKey).(int); ok {
+			finalMsg = fmt.Sprintf("%d %s", jobID, finalMsg)
 		}
+	}
+
+	outputCh <- output{
+		message: finalMsg,
+		std:     std,
 	}
 }
 

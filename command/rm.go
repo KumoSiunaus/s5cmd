@@ -87,7 +87,7 @@ func NewDeleteCommand() *cli.Command {
 		Before: func(c *cli.Context) error {
 			err := validateRMCommand(c)
 			if err != nil {
-				printError(commandFromContext(c), c.Command.Name, err)
+				printError(c.Context, commandFromContext(c), c.Command.Name, err)
 			}
 			return err
 		},
@@ -98,19 +98,19 @@ func NewDeleteCommand() *cli.Command {
 			sources := c.Args().Slice()
 			srcUrls, err := newURLs(c.Bool("raw"), c.String("version-id"), c.Bool("all-versions"), sources...)
 			if err != nil {
-				printError(fullCommand, c.Command.Name, err)
+				printError(c.Context, fullCommand, c.Command.Name, err)
 				return err
 			}
 
 			excludePatterns, err := createRegexFromWildcard(c.StringSlice("exclude"))
 			if err != nil {
-				printError(fullCommand, c.Command.Name, err)
+				printError(c.Context, fullCommand, c.Command.Name, err)
 				return err
 			}
 
 			includePatterns, err := createRegexFromWildcard(c.StringSlice("include"))
 			if err != nil {
-				printError(fullCommand, c.Command.Name, err)
+				printError(c.Context, fullCommand, c.Command.Name, err)
 				return err
 			}
 
@@ -161,7 +161,7 @@ func (d Delete) Run(ctx context.Context) error {
 
 	client, err := storage.NewClient(ctx, srcurl, d.storageOpts)
 	if err != nil {
-		printError(d.fullCommand, d.op, err)
+		printError(ctx, d.fullCommand, d.op, err)
 		return err
 	}
 
@@ -184,13 +184,13 @@ func (d Delete) Run(ctx context.Context) error {
 
 			if err := object.Err; err != nil {
 				merrorObjects = multierror.Append(merrorObjects, err)
-				printError(d.fullCommand, d.op, err)
+				printError(ctx, d.fullCommand, d.op, err)
 				continue
 			}
 
 			isExcluded, err := isObjectExcluded(object, d.excludePatterns, d.includePatterns, srcurl.Prefix)
 			if err != nil {
-				printError(d.fullCommand, d.op, err)
+				printError(ctx, d.fullCommand, d.op, err)
 			}
 			if isExcluded {
 				continue
@@ -209,7 +209,7 @@ func (d Delete) Run(ctx context.Context) error {
 			}
 
 			merrorResult = multierror.Append(merrorResult, obj.Err)
-			printError(d.fullCommand, d.op, obj.Err)
+			printError(ctx, d.fullCommand, d.op, obj.Err)
 			continue
 		}
 
@@ -217,7 +217,7 @@ func (d Delete) Run(ctx context.Context) error {
 			Operation: d.op,
 			Source:    obj.URL,
 		}
-		log.Info(msg)
+		log.Info(ctx, msg)
 	}
 
 	return multierror.Append(merrorResult, merrorObjects).ErrorOrNil()

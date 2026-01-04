@@ -44,7 +44,7 @@ Examples:
 func beforeFunc(c *cli.Context) error {
 	err := validateSelectCommand(c)
 	if err != nil {
-		printError(commandFromContext(c), c.Command.Name, err)
+		printError(c.Context, commandFromContext(c), c.Command.Name, err)
 	}
 	return err
 }
@@ -62,7 +62,7 @@ func buildSelect(c *cli.Context, inputFormat string, inputStructure *string) (cm
 	)
 
 	if err != nil {
-		printError(fullCommand, c.Command.Name, err)
+		printError(c.Context, fullCommand, c.Command.Name, err)
 		return nil, err
 	}
 
@@ -165,7 +165,7 @@ func NewSelectCommand() *cli.Command {
 					quotedDelimiter, err := strconv.Unquote(`"` + delimiter + `"`)
 
 					if err != nil {
-						printError("select csv", c.Command.Name, err)
+						printError(c.Context, "select csv", c.Command.Name, err)
 						return err
 					}
 
@@ -183,7 +183,7 @@ func NewSelectCommand() *cli.Command {
 					// that AWS does not support.
 					cmd.fileHeaderInfo = c.String("use-header")
 					if err != nil {
-						printError(cmd.fullCommand, c.Command.Name, err)
+						printError(c.Context, cmd.fullCommand, c.Command.Name, err)
 						return err
 					}
 					return cmd.Run(c.Context)
@@ -215,7 +215,7 @@ func NewSelectCommand() *cli.Command {
 					structure := c.String("structure")
 					cmd, err := buildSelect(c, "json", &structure)
 					if err != nil {
-						printError(cmd.fullCommand, c.Command.Name, err)
+						printError(c.Context, cmd.fullCommand, c.Command.Name, err)
 						return err
 					}
 					return cmd.Run(c.Context)
@@ -230,7 +230,7 @@ func NewSelectCommand() *cli.Command {
 				Action: func(c *cli.Context) (err error) {
 					cmd, err := buildSelect(c, "parquet", nil)
 					if err != nil {
-						printError(cmd.fullCommand, c.Command.Name, err)
+						printError(c.Context, cmd.fullCommand, c.Command.Name, err)
 						return err
 					}
 					return cmd.Run(c.Context)
@@ -246,7 +246,7 @@ func NewSelectCommand() *cli.Command {
 		Before: func(c *cli.Context) (err error) {
 			if c.Args().Len() == 0 {
 				err = fmt.Errorf("expected source argument")
-				printError(commandFromContext(c), c.Command.Name, err)
+				printError(c.Context, commandFromContext(c), c.Command.Name, err)
 				return err
 			}
 			return nil
@@ -256,7 +256,7 @@ func NewSelectCommand() *cli.Command {
 			structure := "lines"
 			cmd, err := buildSelect(c, "json", &structure)
 			if err != nil {
-				printError(cmd.fullCommand, c.Command.Name, err)
+				printError(c.Context, cmd.fullCommand, c.Command.Name, err)
 				return err
 			}
 			return cmd.Run(c.Context)
@@ -291,7 +291,7 @@ type Select struct {
 func (s Select) Run(ctx context.Context) error {
 	client, err := storage.NewRemoteClient(ctx, s.src, s.storageOpts)
 	if err != nil {
-		printError(s.fullCommand, s.op, err)
+		printError(ctx, s.fullCommand, s.op, err)
 		return err
 	}
 
@@ -300,7 +300,7 @@ func (s Select) Run(ctx context.Context) error {
 
 	objch, err := expandSource(ctx, client, false, s.src)
 	if err != nil {
-		printError(s.fullCommand, s.op, err)
+		printError(ctx, s.fullCommand, s.op, err)
 		return err
 	}
 
@@ -317,7 +317,7 @@ func (s Select) Run(ctx context.Context) error {
 	go func() {
 		defer close(errDoneCh)
 		for err := range waiter.Err() {
-			printError(s.fullCommand, s.op, err)
+			printError(ctx, s.fullCommand, s.op, err)
 			merrorWaiter = multierror.Append(merrorWaiter, err)
 		}
 	}()
@@ -337,7 +337,7 @@ func (s Select) Run(ctx context.Context) error {
 			if _, err := os.Stdout.Write(append(record, '\n')); err != nil {
 				// Stop reading upstream. Notably useful for EPIPE.
 				cancel()
-				printError(s.fullCommand, s.op, err)
+				printError(ctx, s.fullCommand, s.op, err)
 				fatalError = err
 			}
 		}
@@ -345,7 +345,7 @@ func (s Select) Run(ctx context.Context) error {
 
 	excludePatterns, err := createRegexFromWildcard(s.exclude)
 	if err != nil {
-		printError(s.fullCommand, s.op, err)
+		printError(ctx, s.fullCommand, s.op, err)
 		return err
 	}
 
@@ -356,7 +356,7 @@ func (s Select) Run(ctx context.Context) error {
 
 		if err := object.Err; err != nil {
 			merrorObjects = multierror.Append(merrorObjects, err)
-			printError(s.fullCommand, s.op, err)
+			printError(ctx, s.fullCommand, s.op, err)
 			continue
 		}
 
@@ -364,7 +364,7 @@ func (s Select) Run(ctx context.Context) error {
 			if !s.ignoreGlacierWarnings {
 				err := fmt.Errorf("object '%v' is on Glacier storage", object)
 				merrorObjects = multierror.Append(merrorObjects, err)
-				printError(s.fullCommand, s.op, err)
+				printError(ctx, s.fullCommand, s.op, err)
 			}
 			continue
 		}

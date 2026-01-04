@@ -98,7 +98,7 @@ func NewListCommand() *cli.Command {
 		Before: func(c *cli.Context) error {
 			err := validateLSCommand(c)
 			if err != nil {
-				printError(commandFromContext(c), c.Command.Name, err)
+				printError(c.Context, commandFromContext(c), c.Command.Name, err)
 			}
 			return err
 		},
@@ -107,7 +107,7 @@ func NewListCommand() *cli.Command {
 			if !c.Args().Present() {
 				err := ListBuckets(c.Context, NewStorageOpts(c))
 				if err != nil {
-					printError(commandFromContext(c), c.Command.Name, err)
+					printError(c.Context, commandFromContext(c), c.Command.Name, err)
 				}
 				return err
 			}
@@ -117,7 +117,7 @@ func NewListCommand() *cli.Command {
 			srcurl, err := url.New(c.Args().First(),
 				url.WithAllVersions(c.Bool("all-versions")))
 			if err != nil {
-				printError(fullCommand, c.Command.Name, err)
+				printError(c.Context, fullCommand, c.Command.Name, err)
 				return err
 			}
 			return List{
@@ -171,7 +171,7 @@ func ListBuckets(ctx context.Context, storageOpts storage.Options) error {
 	}
 
 	for _, bucket := range buckets {
-		log.Info(bucket)
+		log.Info(ctx, bucket)
 	}
 
 	return nil
@@ -182,7 +182,7 @@ func (l List) Run(ctx context.Context) error {
 
 	client, err := storage.NewClient(ctx, l.src, l.storageOpts)
 	if err != nil {
-		printError(l.fullCommand, l.op, err)
+		printError(ctx, l.fullCommand, l.op, err)
 		return err
 	}
 
@@ -190,7 +190,7 @@ func (l List) Run(ctx context.Context) error {
 
 	excludePatterns, err := createRegexFromWildcard(l.exclude)
 	if err != nil {
-		printError(l.fullCommand, l.op, err)
+		printError(ctx, l.fullCommand, l.op, err)
 		return err
 	}
 
@@ -201,7 +201,7 @@ func (l List) Run(ctx context.Context) error {
 
 		if err := object.Err; err != nil {
 			merror = multierror.Append(merror, err)
-			printError(l.fullCommand, l.op, err)
+			printError(ctx, l.fullCommand, l.op, err)
 			continue
 		}
 
@@ -217,7 +217,7 @@ func (l List) Run(ctx context.Context) error {
 			showFullPath:     l.showFullPath,
 		}
 
-		log.Info(msg)
+		log.Info(ctx, msg)
 	}
 
 	return merror

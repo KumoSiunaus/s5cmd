@@ -114,7 +114,7 @@ func NewPipeCommand() *cli.Command {
 		Before: func(c *cli.Context) error {
 			err := validatePipeCommand(c)
 			if err != nil {
-				printError(commandFromContext(c), c.Command.Name, err)
+				printError(c.Context, commandFromContext(c), c.Command.Name, err)
 			}
 			return err
 		},
@@ -166,14 +166,14 @@ func NewPipe(c *cli.Context, deleteSource bool) (*Pipe, error) {
 
 	dst, err := url.New(c.Args().Get(0), url.WithRaw(c.Bool("raw")))
 	if err != nil {
-		printError(fullCommand, c.Command.Name, err)
+		printError(c.Context, fullCommand, c.Command.Name, err)
 		return nil, err
 	}
 
 	metadata, ok := c.Value("metadata").(MapValue)
 	if !ok {
 		err := errors.New("metadata flag is not a map")
-		printError(fullCommand, c.Command.Name, err)
+		printError(c.Context, fullCommand, c.Command.Name, err)
 		return nil, err
 	}
 
@@ -210,7 +210,7 @@ func (c Pipe) Run(ctx context.Context) error {
 	err := c.shouldOverride(ctx, c.dst)
 	if err != nil {
 		if errorpkg.IsWarning(err) {
-			printDebug(c.op, err, nil, c.dst)
+			printDebug(ctx, c.op, err, nil, c.dst)
 			return nil
 		}
 		return err
@@ -252,7 +252,7 @@ func (c Pipe) Run(ctx context.Context) error {
 			StorageClass: c.storageClass,
 		},
 	}
-	log.Info(msg)
+	log.Info(ctx, msg)
 
 	return nil
 }

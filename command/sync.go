@@ -101,7 +101,7 @@ func NewSyncCommand() *cli.Command {
 			// sync command share same validation method as copy command
 			err := validateCopyCommand(c)
 			if err != nil {
-				printError(commandFromContext(c), c.Command.Name, err)
+				printError(c.Context, commandFromContext(c), c.Command.Name, err)
 			}
 			return err
 		},
@@ -184,7 +184,7 @@ func (s Sync) Run(c *cli.Context) error {
 
 	sourceObjects, destObjects, err := s.getSourceAndDestinationObjects(ctx, cancel, srcurl, dsturl)
 	if err != nil {
-		printError(s.fullCommand, s.op, err)
+		printError(ctx, s.fullCommand, s.op, err)
 		return err
 	}
 
@@ -223,7 +223,7 @@ func (s Sync) Run(c *cli.Context) error {
 
 				os.Exit(1)
 			}
-			printError(s.fullCommand, s.op, err)
+			printError(ctx, s.fullCommand, s.op, err)
 			merrorWaiter = multierror.Append(merrorWaiter, err)
 		}
 	}()
@@ -354,10 +354,10 @@ func (s Sync) getSourceAndDestinationObjects(ctx context.Context, cancel context
 						Command:   s.fullCommand,
 						Operation: s.op,
 					}
-					log.Error(msg)
+					log.Error(ctx, msg)
 					cancel()
 				}
-				if s.shouldSkipSrcObject(st, true) {
+				if s.shouldSkipSrcObject(ctx, st, true) {
 					continue
 				}
 				filteredSrcObjectChannel <- *st
@@ -380,7 +380,7 @@ func (s Sync) getSourceAndDestinationObjects(ctx context.Context, cancel context
 		// read and print the external sort errors
 		go func() {
 			for err := range srcErrCh {
-				printError(s.fullCommand, s.op, err)
+				printError(ctx, s.fullCommand, s.op, err)
 			}
 		}()
 	}()
@@ -401,10 +401,10 @@ func (s Sync) getSourceAndDestinationObjects(ctx context.Context, cancel context
 						Command:   s.fullCommand,
 						Operation: s.op,
 					}
-					log.Error(msg)
+					log.Error(ctx, msg)
 					cancel()
 				}
-				if s.shouldSkipDstObject(dt, false) {
+				if s.shouldSkipDstObject(ctx, dt, false) {
 					continue
 				}
 				filteredDstObjectChannel <- *dt
@@ -427,7 +427,7 @@ func (s Sync) getSourceAndDestinationObjects(ctx context.Context, cancel context
 		// read and print the external sort errors
 		go func() {
 			for err := range dstErrCh {
-				printError(s.fullCommand, s.op, err)
+				printError(ctx, s.fullCommand, s.op, err)
 			}
 		}()
 	}()
@@ -466,7 +466,7 @@ func (s Sync) planRun(
 			curDestURL := generateDestinationURL(srcurl, dsturl, isBatch)
 			command, err := generateCommand(c, "cp", defaultFlags, srcurl, curDestURL)
 			if err != nil {
-				printDebug(s.op, err, srcurl, curDestURL)
+				printDebug(c.Context, s.op, err, srcurl, curDestURL)
 				continue
 			}
 			fmt.Fprintln(w, command)
@@ -482,13 +482,13 @@ func (s Sync) planRun(
 			curSourceURL, curDestURL := sourceObject.URL, destObject.URL
 			err := strategy.ShouldSync(sourceObject, destObject) // check if object should be copied.
 			if err != nil {
-				printDebug(s.op, err, curSourceURL, curDestURL)
+				printDebug(c.Context, s.op, err, curSourceURL, curDestURL)
 				continue
 			}
 
 			command, err := generateCommand(c, "cp", defaultFlags, curSourceURL, curDestURL)
 			if err != nil {
-				printDebug(s.op, err, curSourceURL, curDestURL)
+				printDebug(c.Context, s.op, err, curSourceURL, curDestURL)
 				continue
 			}
 			fmt.Fprintln(w, command)
@@ -514,7 +514,7 @@ func (s Sync) planRun(
 
 			command, err := generateCommand(c, "rm", defaultFlags, dstURLs...)
 			if err != nil {
-				printDebug(s.op, err, dstURLs...)
+				printDebug(c.Context, s.op, err, dstURLs...)
 				return
 			}
 			fmt.Fprintln(w, command)
@@ -550,14 +550,14 @@ func generateDestinationURL(srcurl, dsturl *url.URL, isBatch bool) *url.URL {
 }
 
 // shouldSkipObject checks is object should be skipped.
-func (s Sync) shouldSkipSrcObject(object *storage.Object, verbose bool) bool {
+func (s Sync) shouldSkipSrcObject(ctx context.Context, object *storage.Object, verbose bool) bool {
 	if object.Type.IsDir() || errorpkg.IsCancelation(object.Err) {
 		return true
 	}
 
 	if err := object.Err; err != nil {
 		if verbose {
-			printError(s.fullCommand, s.op, err)
+			printError(ctx, s.fullCommand, s.op, err)
 		}
 		return true
 	}
@@ -565,21 +565,21 @@ func (s Sync) shouldSkipSrcObject(object *storage.Object, verbose bool) bool {
 	if object.StorageClass.IsGlacier() {
 		if verbose {
 			err := fmt.Errorf("object '%v' is on Glacier storage", object)
-			printError(s.fullCommand, s.op, err)
+			printError(ctx, s.fullCommand, s.op, err)
 		}
 		return true
 	}
 	return false
 }
 
-func (s Sync) shouldSkipDstObject(object *storage.Object, verbose bool) bool {
+func (s Sync) shouldSkipDstObject(ctx context.Context, object *storage.Object, verbose bool) bool {
 	if object.Type.IsDir() || errorpkg.IsCancelation(object.Err) {
 		return true
 	}
 
 	if err := object.Err; err != nil {
 		if verbose {
-			printError(s.fullCommand, s.op, err)
+			printError(ctx, s.fullCommand, s.op, err)
 		}
 		return true
 	}

@@ -1,6 +1,7 @@
 package command
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -11,7 +12,7 @@ import (
 	"github.com/peak/s5cmd/v2/storage/url"
 )
 
-func printDebug(op string, err error, urls ...*url.URL) {
+func printDebug(ctx context.Context, op string, err error, urls ...*url.URL) {
 	command := op
 	for _, url := range urls {
 		if url != nil {
@@ -24,11 +25,11 @@ func printDebug(op string, err error, urls ...*url.URL) {
 		Operation: op,
 		Err:       cleanupError(err),
 	}
-	log.Debug(msg)
+	log.Debug(ctx, msg)
 }
 
 // printError is the helper function to log error messages.
-func printError(command, op string, err error) {
+func printError(ctx context.Context, command, op string, err error) {
 	// dont print cancelation errors
 	if errorpkg.IsCancelation(err) {
 		return
@@ -43,7 +44,7 @@ func printError(command, op string, err error) {
 				Command:   cerr.FullCommand(),
 				Operation: cerr.Op,
 			}
-			log.Error(msg)
+			log.Error(ctx, msg)
 			return
 		}
 	}
@@ -60,7 +61,7 @@ func printError(command, op string, err error) {
 						Command:   customErr.FullCommand(),
 						Operation: customErr.Op,
 					}
-					log.Error(msg)
+					log.Error(ctx, msg)
 					continue
 				}
 
@@ -70,7 +71,7 @@ func printError(command, op string, err error) {
 					Operation: op,
 				}
 
-				log.Error(msg)
+				log.Error(ctx, msg)
 			}
 			return
 		}
@@ -82,7 +83,7 @@ func printError(command, op string, err error) {
 		Command:   command,
 		Operation: op,
 	}
-	log.Error(msg)
+	log.Error(ctx, msg)
 }
 
 // cleanupError converts multiline messages into

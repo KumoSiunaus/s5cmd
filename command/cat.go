@@ -64,7 +64,7 @@ func NewCatCommand() *cli.Command {
 		Before: func(c *cli.Context) error {
 			err := validateCatCommand(c)
 			if err != nil {
-				printError(commandFromContext(c), c.Command.Name, err)
+				printError(c.Context, commandFromContext(c), c.Command.Name, err)
 			}
 			return err
 		},
@@ -77,7 +77,7 @@ func NewCatCommand() *cli.Command {
 			src, err := url.New(c.Args().Get(0), url.WithVersion(c.String("version-id")),
 				url.WithRaw(c.Bool("raw")))
 			if err != nil {
-				printError(fullCommand, op, err)
+				printError(c.Context, fullCommand, op, err)
 				return err
 			}
 
@@ -111,7 +111,7 @@ type Cat struct {
 func (c Cat) Run(ctx context.Context) error {
 	client, err := storage.NewRemoteClient(ctx, c.src, c.storageOpts)
 	if err != nil {
-		printError(c.fullCommand, c.op, err)
+		printError(ctx, c.fullCommand, c.op, err)
 		return err
 	}
 
@@ -122,7 +122,7 @@ func (c Cat) Run(ctx context.Context) error {
 
 	_, err = client.Stat(ctx, c.src)
 	if err != nil {
-		printError(c.fullCommand, c.op, err)
+		printError(ctx, c.fullCommand, c.op, err)
 		return err
 	}
 	return c.processSingleObject(ctx, client, c.src)
@@ -131,7 +131,7 @@ func (c Cat) Run(ctx context.Context) error {
 func (c Cat) processObjects(ctx context.Context, client *storage.S3, objectChan <-chan *storage.Object) error {
 	for obj := range objectChan {
 		if obj.Err != nil {
-			printError(c.fullCommand, c.op, obj.Err)
+			printError(ctx, c.fullCommand, c.op, obj.Err)
 			return obj.Err
 		}
 
@@ -141,7 +141,7 @@ func (c Cat) processObjects(ctx context.Context, client *storage.S3, objectChan 
 
 		err := c.processSingleObject(ctx, client, obj.URL)
 		if err != nil {
-			printError(c.fullCommand, c.op, err)
+			printError(ctx, c.fullCommand, c.op, err)
 			return err
 		}
 	}
